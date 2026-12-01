@@ -437,14 +437,25 @@ class PickLayer:
     def edit_feature(self, layer: core.QgsMapLayer, feature: core.QgsFeature) -> None:
         self.selected_layer = layer
         self.selected_feature = feature
-        if feature.hasGeometry():
+        if layer.type() != core.QgsMapLayer.VectorLayer:
+            self.highlight_layer_extent(layer)
+        elif feature.hasGeometry():
             self.highlight(feature.geometry())
         self.context_menu_request()
 
     def set_map_tool(self) -> None:
         self.map_canvas.setMapTool(self.map_tool)
 
-    def highlight(self, geometry: core.QgsGeometry) -> None:
+    def highlight_layer_extent(self, layer: core.QgsMapLayer) -> None:
+        extent = layer.extent()
+        if extent.isNull() or extent.isEmpty():
+            return
+        geometry = core.QgsGeometry.fromRect(extent)
+        # Add vertices so the outline stays accurate when reprojected
+        geometry = geometry.densifyByCount(50)
+        self.highlight(geometry, fill_alpha=110)
+
+    def highlight(self, geometry: core.QgsGeometry, fill_alpha: int = 255) -> None:
         def process_events() -> None:
             try:
                 QtGui.qApp.processEvents()
@@ -453,7 +464,9 @@ class PickLayer:
 
         highlight = QgsRubberBand(iface.mapCanvas(), geometry.type())
         highlight.setColor(QtGui.QColor("#36AF6C"))
-        highlight.setFillColor(QtGui.QColor("#36AF6C"))
+        fill_color = QtGui.QColor("#36AF6C")
+        fill_color.setAlpha(fill_alpha)
+        highlight.setFillColor(fill_color)
         highlight.setWidth(2)
         highlight.setToGeometry(geometry, self.selected_layer.crs())
         process_events()
